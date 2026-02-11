@@ -183,13 +183,14 @@ def handle_agent_run_paused(
     agent: Agent,
     run_response: RunOutput,
     session: AgentSession,
+    run_context: Optional[RunContext] = None,
     user_id: Optional[str] = None,
 ) -> RunOutput:
     run_response.status = RunStatus.paused
     if not run_response.content:
         run_response.content = get_paused_content(run_response)
 
-    cleanup_and_store(agent, run_response=run_response, session=session, user_id=user_id)
+    cleanup_and_store(agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id)
 
     log_debug(f"Agent Run Paused: {run_response.run_id}", center=True, symbol="*")
 
@@ -201,6 +202,7 @@ def handle_agent_run_paused_stream(
     agent: Agent,
     run_response: RunOutput,
     session: AgentSession,
+    run_context: Optional[RunContext] = None,
     user_id: Optional[str] = None,
 ) -> Iterator[RunOutputEvent]:
     run_response.status = RunStatus.paused
@@ -219,7 +221,7 @@ def handle_agent_run_paused_stream(
         store_events=agent.store_events,
     )
 
-    cleanup_and_store(agent, run_response=run_response, session=session, user_id=user_id)
+    cleanup_and_store(agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id)
 
     yield pause_event  # type: ignore
 
@@ -230,13 +232,14 @@ async def ahandle_agent_run_paused(
     agent: Agent,
     run_response: RunOutput,
     session: AgentSession,
+    run_context: Optional[RunContext] = None,
     user_id: Optional[str] = None,
 ) -> RunOutput:
     run_response.status = RunStatus.paused
     if not run_response.content:
         run_response.content = get_paused_content(run_response)
 
-    await acleanup_and_store(agent, run_response=run_response, session=session, user_id=user_id)
+    await acleanup_and_store(agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id)
 
     log_debug(f"Agent Run Paused: {run_response.run_id}", center=True, symbol="*")
 
@@ -248,6 +251,7 @@ async def ahandle_agent_run_paused_stream(
     agent: Agent,
     run_response: RunOutput,
     session: AgentSession,
+    run_context: Optional[RunContext] = None,
     user_id: Optional[str] = None,
 ) -> AsyncIterator[RunOutputEvent]:
     run_response.status = RunStatus.paused
@@ -266,7 +270,7 @@ async def ahandle_agent_run_paused_stream(
         store_events=agent.store_events,
     )
 
-    await acleanup_and_store(agent, run_response=run_response, session=session, user_id=user_id)
+    await acleanup_and_store(agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id)
 
     yield pause_event  # type: ignore
 
@@ -490,7 +494,7 @@ def _run(
                     )
 
                     return handle_agent_run_paused(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     )
 
                 # 8. Store media if enabled
@@ -905,7 +909,7 @@ def _run_stream(
 
                     # Handle the paused run
                     yield from handle_agent_run_paused_stream(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     )
                     return
 
@@ -1521,7 +1525,7 @@ async def _arun(
                         learning_task=learning_task,
                     )
                     return await ahandle_agent_run_paused(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     )
 
                 # 11. Convert the response to the structured format if needed
@@ -1971,7 +1975,7 @@ async def _arun_stream(
                         yield item
 
                     async for item in ahandle_agent_run_paused_stream(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     ):
                         yield item
                     return
@@ -2688,7 +2692,7 @@ def continue_run_impl(
 
                 # We should break out of the run function
                 if any(tool_call.is_paused for tool_call in run_response.tools or []):
-                    return handle_agent_run_paused(agent, run_response=run_response, session=session, user_id=user_id)
+                    return handle_agent_run_paused(agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id)
 
                 # 4. Convert the response to the structured format if needed
                 convert_response_to_structured_format(agent, run_response, run_context=run_context)
@@ -2901,7 +2905,7 @@ def continue_run_stream_impl(
                 # We should break out of the run function
                 if any(tool_call.is_paused for tool_call in run_response.tools or []):
                     yield from handle_agent_run_paused_stream(
-                        agent, run_response=run_response, session=session, user_id=user_id
+                        agent, run_response=run_response, session=session, run_context=run_context, user_id=user_id
                     )
                     return
 
@@ -3406,7 +3410,7 @@ async def acontinue_run_impl(
                 # Break out of the run function if a tool call is paused
                 if any(tool_call.is_paused for tool_call in run_response.tools or []):
                     return await ahandle_agent_run_paused(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     )
 
                 # 10. Convert the response to the structured format if needed
@@ -3794,7 +3798,7 @@ async def acontinue_run_stream_impl(
                 # Break out of the run function if a tool call is paused
                 if any(tool_call.is_paused for tool_call in run_response.tools or []):
                     async for item in ahandle_agent_run_paused_stream(
-                        agent, run_response=run_response, session=agent_session, user_id=user_id
+                        agent, run_response=run_response, session=agent_session, run_context=run_context, user_id=user_id
                     ):
                         yield item
                     return
