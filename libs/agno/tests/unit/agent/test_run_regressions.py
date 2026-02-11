@@ -725,3 +725,85 @@ async def test_acontinue_run_dispatch_respects_run_context_precedence(monkeypatc
     assert empty_context.dependencies == {"agent_dep": "default"}
     assert empty_context.knowledge_filters == {"agent_filter": "default"}
     assert empty_context.metadata == {"agent_meta": "default"}
+
+
+def test_handle_agent_run_paused_passes_run_context_to_cleanup():
+    """Pause handlers must forward run_context so session_state is persisted."""
+    captured = {}
+
+    def fake_cleanup_and_store(agent, run_response, session, run_context=None, user_id=None):
+        captured["run_context"] = run_context
+
+    from unittest.mock import patch
+
+    run_context = RunContext(
+        run_id="pause-test",
+        session_id="session-1",
+        session_state={"watchlist": ["NVDA"]},
+    )
+    run_response = RunOutput(run_id="pause-test")
+    session = AgentSession(session_id="session-1")
+    agent = Agent(name="test-agent")
+
+    with patch.object(_run, "cleanup_and_store", fake_cleanup_and_store):
+        _run.handle_agent_run_paused(
+            agent, run_response=run_response, session=session, run_context=run_context, user_id=None
+        )
+
+    assert captured["run_context"] is run_context
+    assert captured["run_context"].session_state == {"watchlist": ["NVDA"]}
+
+
+def test_handle_agent_run_paused_stream_passes_run_context_to_cleanup():
+    """Streaming pause handler must also forward run_context."""
+    captured = {}
+
+    def fake_cleanup_and_store(agent, run_response, session, run_context=None, user_id=None):
+        captured["run_context"] = run_context
+
+    from unittest.mock import patch
+
+    run_context = RunContext(
+        run_id="pause-stream-test",
+        session_id="session-1",
+        session_state={"items": [1, 2, 3]},
+    )
+    run_response = RunOutput(run_id="pause-stream-test")
+    session = AgentSession(session_id="session-1")
+    agent = Agent(name="test-agent")
+
+    with patch.object(_run, "cleanup_and_store", fake_cleanup_and_store):
+        list(_run.handle_agent_run_paused_stream(
+            agent, run_response=run_response, session=session, run_context=run_context, user_id=None
+        ))
+
+    assert captured["run_context"] is run_context
+    assert captured["run_context"].session_state == {"items": [1, 2, 3]}
+
+
+@pytest.mark.asyncio
+async def test_ahandle_agent_run_paused_passes_run_context_to_cleanup():
+    """Async pause handler must forward run_context."""
+    captured = {}
+
+    async def fake_acleanup_and_store(agent, run_response, session, run_context=None, user_id=None):
+        captured["run_context"] = run_context
+
+    from unittest.mock import patch
+
+    run_context = RunContext(
+        run_id="async-pause-test",
+        session_id="session-1",
+        session_state={"counter": 42},
+    )
+    run_response = RunOutput(run_id="async-pause-test")
+    session = AgentSession(session_id="session-1")
+    agent = Agent(name="test-agent")
+
+    with patch.object(_run, "acleanup_and_store", fake_acleanup_and_store):
+        await _run.ahandle_agent_run_paused(
+            agent, run_response=run_response, session=session, run_context=run_context, user_id=None
+        )
+
+    assert captured["run_context"] is run_context
+    assert captured["run_context"].session_state == {"counter": 42}
