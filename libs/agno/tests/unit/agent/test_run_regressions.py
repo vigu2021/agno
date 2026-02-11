@@ -773,9 +773,11 @@ def test_handle_agent_run_paused_stream_passes_run_context_to_cleanup():
     agent = Agent(name="test-agent")
 
     with patch.object(_run, "cleanup_and_store", fake_cleanup_and_store):
-        list(_run.handle_agent_run_paused_stream(
-            agent, run_response=run_response, session=session, run_context=run_context, user_id=None
-        ))
+        list(
+            _run.handle_agent_run_paused_stream(
+                agent, run_response=run_response, session=session, run_context=run_context, user_id=None
+            )
+        )
 
     assert captured["run_context"] is run_context
     assert captured["run_context"].session_state == {"items": [1, 2, 3]}
